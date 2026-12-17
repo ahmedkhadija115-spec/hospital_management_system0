@@ -13,6 +13,12 @@ flutter run -d chrome
 
 Demo mode is opt-in with `flutter run -d chrome --dart-define=USE_FIREBASE=false`. Demo edits are temporary. Do not enter real patient information in demo mode.
 
+## Deploy on Vercel
+
+Import the repository into Vercel and set the project root to this directory. Choose **Other** as the framework preset, set the build command to `bash ./vercel-build.sh`, and set the output directory to `build/web`. Leave the install command empty; the script installs Flutter packages with `flutter pub get`.
+
+After deployment, add the Vercel production domain and any custom domain under **Firebase Console → Authentication → Settings → Authorized domains**.
+
 ## Firebase project setup
 
 The web app is configured for the supplied Firebase project in [`lib/firebase_options.dart`](lib/firebase_options.dart). FlutterFire CLI is the source of truth for regenerating this file after signing into the Google account that owns the project:
