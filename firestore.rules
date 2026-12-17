@@ -1,0 +1,227 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function userHasRole(userId, role) {
+      return userId is string
+        && exists(/databases/$(database)/documents/users/$(userId))
+        && get(/databases/$(database)/documents/users/$(userId)).data.role == role;
+    }
+
+    function userHasRoleAfter(userId, role) {
+      return userId is string
+        && existsAfter(/databases/$(database)/documents/users/$(userId))
+        && getAfter(/databases/$(database)/documents/users/$(userId)).data.role == role;
+    }
+
+    function isAdmin() {
+      return signedIn() && userHasRole(request.auth.uid, 'administrator');
+    }
+
+    function isDoctor() {
+      return signedIn() && userHasRole(request.auth.uid, 'doctor');
+    }
+
+    function isPatient() {
+      return signedIn() && userHasRole(request.auth.uid, 'patient');
+    }
+
+    function validAccountLink(documentId, data, role) {
+      return data.get('accountId', '') == ''
+        || (data.get('accountId', '') is string
+          && documentId == data.get('accountId', '')
+          && userHasRole(data.get('accountId', ''), role));
+    }
+
+    function validDoctorAssignment(data) {
+      return data.get('assignedDoctorId', '') == ''
+        || userHasRole(data.get('assignedDoctorId', ''), 'doctor');
+    }
+
+    function assignedPatientToCurrentDoctor(patientId) {
+      return patientId is string
+        && exists(/databases/$(database)/documents/patients/$(patientId))
+        && get(/databases/$(database)/documents/patients/$(patientId))
+          .data.assignedDoctorId == request.auth.uid;
+    }
+
+    function linkedDoctorAccount(doctorId) {
+      return userHasRole(doctorId, 'doctor')
+        && exists(/databases/$(database)/documents/doctors/$(doctorId))
+        && get(/databases/$(database)/documents/doctors/$(doctorId))
+          .data.accountId == doctorId;
+    }
+
+    function selfPatientProfileSeed(patientId) {
+      let userPath = /databases/$(database)/documents/users/$(patientId);
+      return signedIn()
+        && request.auth.uid == patientId
+        && userHasRoleAfter(patientId, 'patient')
+        && request.resource.data.keys().hasOnly([
+          'name',
+          'email',
+          'accountId',
+          'assignedDoctorId',
+          'status',
+          'createdAt'
+        ])
+        && request.resource.data.accountId == patientId
+        && request.resource.data.name == getAfter(userPath).data.name
+        && request.resource.data.email == getAfter(userPath).data.email
+        && request.resource.data.assignedDoctorId == ''
+        && request.resource.data.status == 'Active';
+    }
+
+    match /users/{userId} {
+      allow get: if signedIn()
+        && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if signedIn()
+        && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly([
+          'name',
+          'email',
+          'role',
+          'createdAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'name',
+          'email',
+          'role',
+          'createdAt'
+        ])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 100
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.role == 'patient';
+      allow update: if isAdmin()
+        || (signedIn()
+          && request.auth.uid == userId
+          && request.resource.data.role == resource.data.role
+          && request.resource.data.email == request.auth.token.email
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['name', 'email', 'specialty', 'updatedAt']));
+      allow delete: if isAdmin();
+    }
+
+    match /doctors/{doctorId} {
+      allow read: if signedIn();
+      allow create, update: if isAdmin()
+        && validAccountLink(doctorId, request.resource.data, 'doctor');
+      allow update: if isDoctor()
+        && request.auth.uid == doctorId
+        && resource.data.accountId == request.auth.uid
+        && request.resource.data.accountId == request.auth.uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['name', 'email', 'specialty']);
+      allow delete: if isAdmin();
+    }
+
+    match /patients/{patientId} {
+      allow read: if isAdmin()
+        || (isDoctor() && resource.data.assignedDoctorId == request.auth.uid)
+        || (isPatient() && resource.data.accountId == request.auth.uid);
+      allow create: if (isAdmin()
+          && validAccountLink(patientId, request.resource.data, 'patient')
+          && validDoctorAssignment(request.resource.data))
+        || selfPatientProfileSeed(patientId);
+      allow update: if isAdmin()
+        && validAccountLink(patientId, request.resource.data, 'patient')
+        && validDoctorAssignment(request.resource.data)
+        || (isPatient()
+          && request.auth.uid == patientId
+          && resource.data.accountId == request.auth.uid
+          && request.resource.data.accountId == request.auth.uid
+          && request.resource.data.email == request.auth.token.email
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['name', 'email']));
+      allow delete: if isAdmin();
+    }
+
+    match /appointments/{appointmentId} {
+      allow read: if isAdmin()
+        || (isDoctor() && resource.data.doctorId == request.auth.uid)
+        || (isPatient() && resource.data.patientId == request.auth.uid);
+      allow create: if isAdmin()
+        || (isDoctor()
+          && request.resource.data.doctorId == request.auth.uid
+          && assignedPatientToCurrentDoctor(request.resource.data.patientId))
+        || (isPatient()
+          && request.resource.data.patientId == request.auth.uid
+          && linkedDoctorAccount(request.resource.data.doctorId));
+      allow update: if isAdmin()
+        || (isDoctor()
+          && resource.data.doctorId == request.auth.uid
+          && request.resource.data.doctorId == resource.data.doctorId
+          && request.resource.data.patientId == resource.data.patientId
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly([
+              'status',
+              'date',
+              'time',
+              'type',
+              'department',
+              'patientName'
+            ]))
+        || (isPatient()
+          && resource.data.patientId == request.auth.uid
+          && request.resource.data.patientId == resource.data.patientId
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['status'])
+          && request.resource.data.status == 'Cancelled');
+      allow delete: if isAdmin();
+    }
+
+    match /medicalRecords/{recordId} {
+      allow read: if isAdmin()
+        || (isDoctor() && resource.data.doctorId == request.auth.uid)
+        || (isPatient() && resource.data.patientId == request.auth.uid);
+      allow create: if isAdmin()
+        || (isDoctor()
+          && request.resource.data.doctorId == request.auth.uid
+          && assignedPatientToCurrentDoctor(request.resource.data.patientId));
+      allow update: if isAdmin()
+        || (isDoctor()
+          && resource.data.doctorId == request.auth.uid
+          && request.resource.data.doctorId == resource.data.doctorId
+          && request.resource.data.patientId == resource.data.patientId
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['date', 'diagnosis', 'prescription', 'status']));
+      allow delete: if isAdmin();
+    }
+
+    match /departments/{departmentId} {
+      allow read: if signedIn();
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /services/{serviceId} {
+      allow read: if signedIn();
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /staff/{staffId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /notifications/{notificationId} {
+      allow read: if isAdmin()
+        || (isDoctor() && resource.data.audience in ['All', 'Doctor'])
+        || (isPatient() && resource.data.audience in ['All', 'Patient']);
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin()
+        || (((isDoctor()
+              && resource.data.audience in ['All', 'Doctor'])
+            || (isPatient()
+              && resource.data.audience in ['All', 'Patient']))
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['read'])
+          && request.resource.data.read in ['Read', 'Unread']);
+    }
+  }
+}

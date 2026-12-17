@@ -1,0 +1,1 @@
+{"firestore":{"rules":"firestore.rules"},"emulators":{"auth":{"port":9099},"firestore":{"port":8080}},"flutter":{"platforms":{"dart":{"lib/firebase_options.dart":{"projectId":"hospital-management-syst-8a839","configurations":{"web":"1:669931794765:web:3f5a3fbb830682c5fb0704"}}}}}}
