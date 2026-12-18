@@ -26,6 +26,7 @@ cd "${PROJECT_ROOT}"
 flutter channel stable
 flutter --version
 flutter pub get
+rm -rf "${PROJECT_ROOT}/build/web"
 flutter build web --release
 
 if [[ ! -s "${PROJECT_ROOT}/build/web/index.html" ]]; then
