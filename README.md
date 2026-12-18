@@ -15,7 +15,7 @@ Demo mode is opt-in with `flutter run -d chrome --dart-define=USE_FIREBASE=false
 
 ## Deploy on Vercel
 
-Push the contents of this folder to the root of your GitHub repository, then import that repository into Vercel. Set Vercel's **Root Directory** to the repository root (the folder containing `vercel.json`); do not select a parent folder. The included `vercel.json` sets the build command to `bash ./vercel-build.sh` and the output directory to `build/web`. In Vercel, keep **Framework Preset** as **Other** and leave the **Install Command** empty. The build script installs/uses the stable Flutter SDK, resolves the locked packages, and builds the Flutter web app.
+Push the contents of this folder to the root of your GitHub repository, then import that repository into Vercel. Set Vercel's **Root Directory** to the repository root (the folder containing `vercel.json`); do not select a parent folder. The included `vercel.json` sets the build command to `bash ./vercel-build.sh` and the output directory to `build/web`. In Vercel, keep **Framework Preset** as **Other** and leave the **Install Command** empty. The build script installs/uses the stable Flutter SDK, resolves packages against the installed stable Flutter/Dart SDK, and builds the Flutter web app.
 
 After deployment, add the Vercel production domain and any custom domain under **Firebase Console → Authentication → Settings → Authorized domains**. Also confirm that Email/Password sign-in is enabled and Cloud Firestore has been created.
 
