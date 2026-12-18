@@ -63,6 +63,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly([
           'name',
           'email',
+          'phone',
           'accountId',
           'assignedDoctorId',
           'status',
@@ -71,6 +72,7 @@ service cloud.firestore {
         && request.resource.data.accountId == patientId
         && request.resource.data.name == getAfter(userPath).data.name
         && request.resource.data.email == getAfter(userPath).data.email
+        && request.resource.data.phone == getAfter(userPath).data.phone
         && request.resource.data.assignedDoctorId == ''
         && request.resource.data.status == 'Active';
     }
@@ -84,12 +86,14 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly([
           'name',
           'email',
+          'phone',
           'role',
           'createdAt'
         ])
         && request.resource.data.keys().hasAll([
           'name',
           'email',
+          'phone',
           'role',
           'createdAt'
         ])
@@ -104,7 +108,7 @@ service cloud.firestore {
           && request.resource.data.role == resource.data.role
           && request.resource.data.email == request.auth.token.email
           && request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(['name', 'email', 'specialty', 'updatedAt']));
+            .hasOnly(['name', 'email', 'phone', 'specialty', 'updatedAt']));
       allow delete: if isAdmin();
     }
 
@@ -139,7 +143,7 @@ service cloud.firestore {
           && request.resource.data.accountId == request.auth.uid
           && request.resource.data.email == request.auth.token.email
           && request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(['name', 'email']));
+            .hasOnly(['name', 'email', 'phone']));
       allow delete: if isAdmin();
     }
 

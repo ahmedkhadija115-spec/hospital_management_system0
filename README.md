@@ -59,8 +59,9 @@ The rules restrict access using the signed-in role and linked Firebase UIDs. Doc
 
 ## Current modules
 
+- Registration with full name, phone number, email, password, and password confirmation; patient phone details are saved to Firestore.
 - Separate administrator, doctor, and patient navigation and dashboards.
-- Doctor and patient directories, appointments, departments, services, staff, medical records, and notifications.
+- Doctor and patient directories, appointments, departments, services, staff, medical records, and notifications. Doctor cards include locally bundled portraits, specialty, experience, qualifications, languages, consultation hours, availability, and a sample display rating.
 - Search, status filtering, record details, validated create/edit forms, status updates, and administrator delete actions.
 - Responsive layouts, patient-facing doctor cards, dashboard charts, profile editing, account settings, and password reset.
 - Firebase Authentication and Cloud Firestore are the default data mode; the temporary demo mode is opt-in. No Firebase Storage dependency is used.
