@@ -6,8 +6,8 @@ FLUTTER_HOME="${FLUTTER_HOME:-${HOME}/flutter}"
 
 if [[ ! -x "${FLUTTER_HOME}/bin/flutter" ]]; then
   if [[ -e "${FLUTTER_HOME}" ]]; then
-    echo "FLUTTER_HOME exists but does not contain a Flutter SDK: ${FLUTTER_HOME}" >&2
-    exit 1
+    echo "Removing incomplete Flutter SDK directory: ${FLUTTER_HOME}" >&2
+    rm -rf "${FLUTTER_HOME}"
   fi
 
   command -v git >/dev/null 2>&1 || {
@@ -21,12 +21,13 @@ if [[ ! -x "${FLUTTER_HOME}/bin/flutter" ]]; then
 fi
 
 export PATH="${FLUTTER_HOME}/bin:${PATH}"
-cd "${PROJECT_ROOT}"
+export CI=true
+export FLUTTER_SUPPRESS_ANALYTICS=true
 
-flutter channel stable
+cd "${PROJECT_ROOT}"
+flutter config --enable-web --no-analytics
 flutter --version
-flutter pub get
-rm -rf "${PROJECT_ROOT}/build/web"
+flutter pub get --enforce-lockfile
 flutter build web --release
 
 if [[ ! -s "${PROJECT_ROOT}/build/web/index.html" ]]; then
@@ -34,4 +35,4 @@ if [[ ! -s "${PROJECT_ROOT}/build/web/index.html" ]]; then
   exit 1
 fi
 
-echo "Vercel web output is ready in build/web."
+echo "Flutter web output is ready in build/web."
